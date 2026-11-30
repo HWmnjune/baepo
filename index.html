@@ -697,7 +697,7 @@ function buildLeg(i){
  // 커브와 좀비는 굴 안에서도 표지·모습이 보이므로 겹쳐도 된다. 단 커브 표지(커브 25m 앞)는 굴 밖이나 굴 입구 근처에 오도록 커브 시작이 굴 입구에서 40m 안쪽이면 피한다
  const tun=[],nt={2:1,4:1,5:G.route==='r'?0:2,7:1}[i]||0;
  for(let k=0;k<nt;k++)for(let t=0;t<40;t++){const len=150+R()*90,a=L*(.15+.7*R()),b=a+len,cl=(x,m)=>x>a-m&&x<b+m;
-  if(a<260||b>L-420||cur.some(q=>q.a>a+40&&q.a<b)||run.some(r=>cl(r.p,90))||sup.some(q=>cl(q.p,90))||tun.some(q=>q.b>a-160&&q.a<b+160))continue;
+  if(a<260||b>L-420||cur.some(q=>q.a>a+40&&q.a<b)||run.some(r=>cl(r.p,90))||sup.some(q=>cl(q.p,90))||tun.some(q=>q.b>a-320&&q.a<b+320))continue;
   tun.push({a,b});break;}
  tun.sort((x,y)=>x.a-y.a);
  return{i,L,cur,hills,run,zs,sup,tun,h:p.h,brake,bridge:!!p.bridge,m:p.m,T:Math.round(L/15)+25};
@@ -1237,22 +1237,28 @@ function lighthouse(c,x,y,h,col,lamp){const w0=h*.13,w1=h*.08;c.fillStyle=col;c.
  c.fillStyle=col;c.fillRect(x-w1*1.5,y-h-h*.04,w1*3,LW(h*.04));c.fillRect(x-w1*.9,y-h*1.2,w1*1.8,h*.16);c.beginPath();c.moveTo(x-w1*1.1,y-h*1.2);c.lineTo(x,y-h*1.3);c.lineTo(x+w1*1.1,y-h*1.2);c.fill();
  if(lamp){c.fillStyle='#ffe6a6';c.fillRect(x-w1*.6,y-h*1.17,w1*1.2,h*.1);const ph=V.t*.9,cs=Math.cos(ph),ly=y-h*1.12;V.lights.push([x,ly,h*(.4+3*Math.abs(cs)),.3+.5*Math.abs(cs),'y','cone',cs>0?.04:Math.PI-.04]);light(x,ly,h*(.3+.3*Math.max(0,Math.sin(ph))),.9,'y');}}
 // 장관: 깎아지른 절벽과 폭포, 거대한 당산나무, 반딧불이
-function cliffs(par,yb,hm,camX,s,col,fallP,seg){const c=cx;scat(par,seg||80,camX,s,(sx,k,h)=>{if(h<.3)return;const cw=Hh*(.1+.14*h),ch=hm*(.55+.45*h),x0=sx-cw/2,top=yb-ch;
-  c.fillStyle=col;c.beginPath();c.moveTo(x0-cw*.08,yb+2);c.lineTo(x0,top+ch*.08);c.lineTo(x0+cw*.15,top);for(let i=1;i<6;i++)c.lineTo(x0+cw*(.15+.14*i),top+ch*.04*hsh(k*9+i));c.lineTo(x0+cw,top+ch*.1);c.lineTo(x0+cw*1.06,yb+2);c.closePath();c.fill();
-  c.fillStyle='rgba(255,210,170,.16)';c.fillRect(x0+cw*.02,top+ch*.08,PX,ch*.9);for(let i=1;i<7;i++)c.fillRect(x0+cw*i/7,top+ch*(.1+.05*hsh(k+i)),PX,ch*(.5+.4*hsh(k*3+i)));
-  c.fillStyle='rgba(60,90,50,.55)';c.fillRect(x0+cw*.1,top,cw*.8,PX*2);
-  if(h>1-fallP)waterfall(c,k,x0,cw,top,ch,yb,col);});}
-// 폭포: 이웃한 절벽끼리 생김새가 다르다 (0 곧게 떨어지는 물줄기, 1 넓은 물막, 2 바람에 휘어 물안개로 흩어지는 물줄기, 3 두 단 폭포)
-// 물줄기는 아래로 갈수록 넓어지고 가장자리가 출렁인다. 바위 턱에 부딪혀 하얀 거품·물방울·물안개가 인다. 턱을 절벽 중간에 둬서 앞 언덕에 가려지지 않게 한다
+// 절벽(협곡): 이웃한 절벽끼리 생김새가 다르다 (0 탁자 모양 메사, 1 계단처럼 두 단인 뷰트, 2 버섯바위 기둥 무리, 3 한쪽은 완만하고 한쪽은 깎아지른 경사 절벽, 4 구멍이 뚫린 바위 아치)
+// 모두 가로 지층 띠와 세로 갈라진 틈을 넣어 협곡 바위로 읽히게 한다. 폭포는 물이 떨어질 깎아지른 면이 있는 0·1·3에만, 모두 같은 모양으로 단다
+function cliffs(par,yb,hm,camX,s,col,fallP,seg){const c=cx;scat(par,seg||80,camX,s,(sx,k,h)=>{if(h<.3)return;const cw=Hh*(.1+.14*h),ch=hm*(.55+.45*h),x0=sx-cw/2,top=yb-ch,ty=((k*2+1)%5+5)%5,P=new Path2D();
+  const poly=pts=>{P.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)P.lineTo(pts[i][0],pts[i][1]);P.closePath();},X=f=>x0+cw*f,Yf=f=>top+ch*f;let fx=0,ft=0,grass=[];
+  if(ty===0){const pts=[[X(-.08),yb+2],[X(0),Yf(.08)],[X(.15),top]];for(let i=1;i<6;i++)pts.push([X(.15+.14*i),top+ch*.04*hsh(k*9+i)]);pts.push([X(1),Yf(.1)],[X(1.06),yb+2]);poly(pts);fx=X(.3+.3*hsh(k+5));ft=top;grass=[X(.12),X(.92),top];}
+  else if(ty===1){poly([[X(-.06),yb+2],[X(0),Yf(.44)],[X(.2),Yf(.42)],[X(.25),top],[X(.75),Yf(.02)],[X(.8),Yf(.42)],[X(1),Yf(.46)],[X(1.06),yb+2]]);fx=X(.38+.2*hsh(k+5));ft=top;grass=[X(.27),X(.73),top];}
+  else if(ty===2){for(const [a,w,hh] of [[.08,.22,1],[.38,.3,.78],[.74,.18,.56]]){const l=X(a),r=l+cw*w,t=yb-ch*hh;poly([[l-cw*.03,yb+2],[l+cw*.02,t+ch*.12],[l-cw*.04,t+ch*.1],[l-cw*.03,t],[r+cw*.03,t],[r+cw*.04,t+ch*.1],[r-cw*.02,t+ch*.12],[r+cw*.03,yb+2]]);}}
+  else if(ty===3){poly([[X(-.35),yb+2],[X(.25),Yf(.45)],[X(.62),Yf(.08)],[X(.88),top],[X(.95),Yf(.06)],[X(1.02),yb+2]]);fx=X(.9);ft=top+ch*.02;grass=[X(.3),X(.9),0];}
+  else{poly([[X(-.04),yb+2],[X(.02),Yf(.2)],[X(.1),Yf(.04)],[X(.5),top],[X(.9),Yf(.05)],[X(.98),Yf(.2)],[X(1.04),yb+2],[X(.76),yb+2],[X(.74),Yf(.62)],[X(.62),Yf(.44)],[X(.5),Yf(.4)],[X(.38),Yf(.44)],[X(.26),Yf(.62)],[X(.24),yb+2]]);}
+  c.fillStyle=tint(col,'#1a0e0c',.2);c.fill(P);c.save();c.clip(P);
+  for(let j=1;j<6;j++){const y=top+ch*(j/6+.03*hsh(k*7+j));c.fillStyle=j%2?'rgba(255,200,160,.16)':'rgba(0,0,0,.26)';c.fillRect(x0-cw*.4,y,cw*1.8,PX*(j%2?2:3));} // 지층
+  c.fillStyle='rgba(255,190,140,.12)';c.fillRect(x0-cw*.4,top,cw*.42,ch); // 왼쪽(달빛 쪽) 면을 살짝 밝게
+  c.fillStyle='rgba(255,210,170,.16)';c.fillRect(x0+cw*.02,top+ch*.08,PX,ch*.9);for(let i=1;i<7;i++)c.fillRect(x0+cw*i/7,top+ch*(.1+.05*hsh(k+i)),PX,ch*(.5+.4*hsh(k*3+i))); // 갈라진 틈
+  c.restore();
+  if(grass.length){c.fillStyle='rgba(60,90,50,.55)';if(ty===3){c.beginPath();c.moveTo(X(.25),Yf(.45));c.lineTo(X(.62),Yf(.08));c.lineTo(X(.88),top);c.lineTo(X(.88),top+PX*2);c.lineTo(X(.62),Yf(.08)+PX*2);c.lineTo(X(.25),Yf(.45)+PX*2);c.fill();}else c.fillRect(grass[0],grass[2],grass[1]-grass[0],PX*2);}
+  if(fx&&h>1-fallP)waterfall(c,k,fx,ft,yb-ft,yb,col,cw);});}
+// 폭포: 모두 같은 모양 — 절벽 위 개울이 모서리를 넘어 곧게 떨어지고, 절벽 중간 바위 턱에 부딪혀 물보라·물방울·물안개가 인 뒤 가늘게 이어진다 (턱을 중간에 둬서 앞 언덕에 가려지지 않게)
 const WFC=['#5a78a4','#8aa6c8','#c0c4ca','#e9ece9'];
-function waterfall(c,k,x0,cw,top,ch,yb,col){const ty=((k*3+1)%4+4)%4,P=PX,rk=tint(col,'#000000',.3);
- const fx=x0+cw*(.3+.3*hsh(k+5)),thin=Math.max(P*2,cw*.05),land=top+ch*(.52+.1*hsh(k*3+7));
+function waterfall(c,k,fx,top,ch,yb,col,cw){const P=PX,rk=tint(col,'#000000',.3),thin=Math.max(P*2,cw*.05),land=top+ch*.55;
  c.fillStyle=WFC[0];c.fillRect(fx-cw*.14,top,cw*.14+thin,PX);c.fillStyle=WFC[2];c.fillRect(fx-cw*.1+(V.t*cw*.12)%(cw*.1),top,PX*2,PX); // 절벽 위를 흘러와 떨어지는 개울
- const ledge=(x,y,w)=>{c.fillStyle=rk;c.fillRect(x-w/2,y,w,P*2);c.fillRect(x-w*.35,y+P*2,w*.7,P);};
- if(ty===0){const e=strand(c,k,fx,top,land,thin,0);ledge(e,land,thin*6);splash(c,k,e,land,thin,1);strand(c,k+9,e-thin*.3,land+P*2,yb,thin*.6,0);}
- else if(ty===1){const w=Math.max(P*5,cw*.2),e=strand(c,k,fx,top,land,w,0);ledge(e,land,w*2);splash(c,k,e,land,w*.5,1.3);strand(c,k+9,e-w*.35,land+P*2,yb,w*.7,0);}
- else if(ty===2){const bend=(hsh(k)<.5?-1:1)*cw*.08,e=strand(c,k,fx,top,land+ch*.08,thin*.8,bend);mist(c,k,e,land+ch*.08,thin*1.4,1.2);}
- else{const mid=top+ch*.3,e1=strand(c,k,fx,top,mid,thin,0);ledge(e1+cw*.05,mid,cw*.24);splash(c,k,e1,mid,thin*.8,.7);const e2=strand(c,k+4,e1+cw*.1,mid+P*2,land,thin*1.3,0);ledge(e2,land,thin*7);splash(c,k+4,e2,land,thin*1.2,1.1);}}
+ const e=strand(c,k,fx,top,land,thin,0);c.fillStyle=rk;c.fillRect(e-thin*3,land,thin*6,P*2);c.fillRect(e-thin*2.1,land+P*2,thin*4.2,P);
+ splash(c,k,e,land,thin,1);strand(c,k+9,e-thin*.3,land+P*2,yb,thin*.6,0);}
 // 물줄기를 한 줄(PX)씩 그린다: 아래로 갈수록 넓어지고, 가장자리가 시간에 따라 출렁이며, 흰 결이 아래로 흐른다. bend는 바람에 휘는 정도. 바닥 가운데 x를 돌려준다
 function strand(c,k,x,y0,y1,w,bend){const P=PX,hgt=y1-y0,t=V.t,fr=Math.floor(t*9);let cxm=x+w/2;if(hgt<=P)return cxm;
  for(let y=y0,r=0;y<y1;y+=P,r++){const f=(y-y0)/hgt,ww=w*(1+.45*f),jl=(hsh(r*7+k*13+fr)>.6?P:0),jr=(hsh(r*5+k*17+fr+3)>.6?P:0),cx0=x+w/2+bend*f*f,l=cx0-ww/2-jl;cxm=cx0;
@@ -1457,18 +1463,25 @@ function stationArt(si){const cvs=$('stArt');if(!cvs||!cvs.clientWidth)return;co
  }finally{W=sv.W;Hh=sv.Hh;cx=sv.cx;NT=sv.NT;LT=sv.LT;}}
 
 // 구간 가운데 다리: 돌다리 → 클로드사랑방의 돌다리(아치), 강변길의 약한 다리(철교) (사람·보급품이 없는 곳)
-// 터널 (뒤층, 도트 풍경): 산 덩어리 → 어두운 굴 안 → 벽등과 갈비 기둥. 레일은 이 뒤에 그려져 굴 바닥에 보인다
-function tunnelBack(q,X,Y,s,mid,w0,w1){if(q.b+70<w0||q.a-70>w1)return;const c=cx,rock=tint(mid,'#1c1410',.45),moss=tint(mid,'#2e3a22',.5),ceil=9.6,st=3;
- const sl=55,top=w=>{const f=clamp((w-q.a+sl)/sl,0,1)*clamp((q.b+sl-w)/sl,0,1),e=f*f*(3-2*f);return Y(w)-e*(ceil+2.4+3.2*(.5+.5*Math.sin(w*.031+q.a))+1.4*Math.sin(w*.11+q.b))*s;};
- c.fillStyle=rock;c.beginPath();c.moveTo(X(q.a-sl),Y(q.a-sl)+2);for(let w=q.a-sl;w<=q.b+sl;w+=st)c.lineTo(X(w),Math.min(Y(w)+1,top(w)));c.lineTo(X(q.b+sl),Y(q.b+sl)+2);c.closePath();c.fill();
- c.fillStyle=tint(rock,'#000000',.3);for(let w=Math.ceil((q.a-sl)/7)*7;w<q.b+sl;w+=7){const h=hsh(Math.round(w)*3),y=top(w)+(1.5+h*5)*s;if(y<Y(w)-ceil*s||w<q.a||w>q.b)c.fillRect(X(w),Math.min(y,Y(w)-PX),(2+h*3)*s,PX);} // 바위 결
- c.strokeStyle=moss;c.lineWidth=PX*2;c.beginPath();for(let w=q.a-sl;w<=q.b+sl;w+=st){const y=Math.min(Y(w),top(w));w===q.a-sl?c.moveTo(X(w),y):c.lineTo(X(w),y);}c.stroke();
- c.fillStyle=tint(rock,'#000000',.45);for(let w=Math.ceil((q.a-sl*.6)/11)*11;w<q.b+sl*.6;w+=11){const h=hsh(Math.round(w)*7+1);if(h<.45)continue;pine(c,X(w),top(w)+PX,(4+5*h)*s);} // 산 위 소나무
+// 터널 (뒤층, 도트 풍경): 큰 산을 뚫은 굴. 뒤쪽 먼 산 → 입구 앞이 가파르게 깎인 큰 산(봉우리 둘, 바위 결, 비탈의 소나무) → 어두운 굴 안 → 벽등·갈비 기둥
+// 산 높이는 미터 단위(레일 위). 입구 위로도 바위가 두껍게 남게 hp(입구 위 높이)를 둔다. 레일은 이 뒤에 그려져 굴 바닥에 보인다
+function tunnelBack(q,X,Y,s,mid,w0,w1){const sl=34,far=90;if(q.b+far<w0||q.a-far>w1)return;const c=cx,rock=tint(mid,'#1c1410',.45),back=tint(mid,'#3a2a24',.3),moss=tint(mid,'#2e3a22',.5),ceil=9.6,hp=ceil+5,st=3,L=q.b-q.a,ss=(q.a*.013)%6.28;
+ const sm=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+ const hgt=w=>{if(w<q.a)return hp*sm((w-q.a+sl)/sl)+(w>q.a-8?(w-q.a+8)*.4:0);if(w>q.b)return hp*sm((q.b+sl-w)/sl)+(w<q.b+8?(q.b+8-w)*.4:0);
+  const u=(w-q.a)/L,pk=Math.pow(Math.sin(Math.PI*u),.7);return hp+3.2+pk*(18+5*Math.sin(u*7.5+ss))+1.6*Math.sin(w*.21+ss)+.8*Math.sin(w*.53);};
+ const hb=w=>{const u=(w-q.a+far)/(L+far*2);return u<=0||u>=1?0:Math.pow(Math.sin(Math.PI*u),1.1)*(34+6*Math.sin(u*5+ss))+1.2*Math.sin(w*.17);}; // 뒤쪽 먼 산
+ const span=(f,a,b,col)=>{c.fillStyle=col;c.beginPath();c.moveTo(X(a),Y(a)+2);for(let w=a;w<=b;w+=st)c.lineTo(X(w),Y(w)-f(w)*s);c.lineTo(X(b),Y(b)+2);c.closePath();c.fill();};
+ span(hb,q.a-far,q.b+far,back);c.fillStyle=tint(back,'#000000',.2);for(let w=Math.ceil((q.a-far)/13)*13;w<q.b+far;w+=13){const h=hb(w);if(h>6)c.fillRect(X(w),Y(w)-h*s*(.55+.3*hsh(Math.round(w))),(2+3*hsh(Math.round(w)+1))*s,PX);}
+ span(hgt,q.a-sl,q.b+sl,rock);
+ c.fillStyle=tint(rock,'#000000',.3);for(let w=Math.ceil((q.a-sl)/6)*6;w<q.b+sl;w+=6){const h=hgt(w),r=hsh(Math.round(w)*3);if(h<ceil+3&&w>q.a&&w<q.b)continue;const y=Y(w)-h*s*(.25+.6*r);if(w>q.a&&w<q.b&&y>Y(w)-(ceil+1)*s)continue;c.fillRect(X(w),y,(2+r*3)*s,PX);if(r>.7)c.fillRect(X(w)+s,y-PX*2,PX*2,PX*2);} // 바위 결·튀어나온 바위
+ c.strokeStyle=moss;c.lineWidth=PX*2;c.beginPath();for(let w=q.a-sl;w<=q.b+sl;w+=st){const y=Y(w)-hgt(w)*s;w===q.a-sl?c.moveTo(X(w),y):c.lineTo(X(w),y);}c.stroke();
+ c.fillStyle=tint(rock,'#000000',.45);for(let w=Math.ceil((q.a-sl)/7)*7;w<q.b+sl;w+=7){const r=hsh(Math.round(w)*7+1),h=hgt(w);if(r<.35||h<3)continue;pine(c,X(w),Y(w)-h*s+PX,(3.5+4*r)*s);} // 비탈의 소나무
+ // 입구 둘레: 깎아 낸 바위 면을 조금 어둡게
+ c.fillStyle=tint(rock,'#000000',.22);for(const e of[q.a,q.b]){const dir=e===q.a?1:-1;c.beginPath();c.moveTo(X(e),Y(e));c.lineTo(X(e),Y(e)-hp*s);c.lineTo(X(e+dir*6),Y(e+dir*6)-(hp+1.5)*s);c.lineTo(X(e+dir*6),Y(e+dir*6));c.closePath();c.fill();}
  const a=Math.max(q.a,w0-5),b=Math.min(q.b,w1+5);
  if(b>a){c.fillStyle='#0b0807';c.beginPath();c.moveTo(X(a),Y(a)+1);for(let w=a;w<=b;w+=st)c.lineTo(X(w),Y(w)-ceil*s);c.lineTo(X(b),Y(b)-ceil*s);c.lineTo(X(b),Y(b)+1);c.closePath();c.fill();
   c.fillStyle='#1a120e';for(let w=Math.ceil(a/12)*12;w<b;w+=12)c.fillRect(X(w),Y(w)-ceil*s,PX,ceil*s);
-  for(let w=Math.ceil(a/28)*28+14;w<b;w+=28){const x=X(w),y=Y(w)-6.2*s;c.fillStyle='#3a2a1a';c.fillRect(x-.4*s,y-.2*s,.8*s,.9*s);c.fillStyle='#ffb347';c.fillRect(x-.25*s,y,.5*s,.5*s);light(x,y,7*s,.8,'o');}}
-}
+  for(let w=Math.ceil(a/28)*28+14;w<b;w+=28){const x=X(w),y=Y(w)-6.2*s;c.fillStyle='#3a2a1a';c.fillRect(x-.4*s,y-.2*s,.8*s,.9*s);c.fillStyle='#ffb347';c.fillRect(x-.25*s,y,.5*s,.5*s);light(x,y,7*s,.8,'o');}}}
 // 터널 (앞층, 선명한 층): 굴 안을 어둡게 덮어 열차가 굴 속에 든 것처럼 보이게 하고, 입구의 돌 벽(쐐기돌 아치)을 열차 앞에 그린다
 function tunnelFront(q,X,Y,s,w0,w1){if(q.b+4<w0||q.a-4>w1)return;const c=MX,ceil=9.6,a=Math.max(q.a,w0-5),b=Math.min(q.b,w1+5);
  if(b>a){c.fillStyle='rgba(6,4,4,.58)';c.beginPath();c.moveTo(X(a),Y(a)+2);for(let w=a;w<=b;w+=3)c.lineTo(X(w),Y(w)-ceil*s);c.lineTo(X(b),Y(b)-ceil*s);c.lineTo(X(b),Y(b)+2);c.closePath();c.fill();}
@@ -1611,7 +1624,8 @@ function draw(){
  cx=bgx;const d=D,Lg=d.Lg,tl=trainLen(),drv=mode==='drive';let c=cx;
  const u=G?clamp((G.st+(Lg.L<1e8?clamp(d.x/Lg.L,0,1):0))/10,0,1):0;
  NT=u<.12?.45+.55*u/.12:u>.9?1-(u-.9)/.1*.85:1;
- const sun=Lg.bridge?clamp((d.x/Lg.L-.5)/.32,0,1):0,[sk1,sk2,far,mid]=skyAt(u),s0=clamp(W/58,4.5,9);
+ const sun=Lg.bridge?clamp((d.x/Lg.L-.5)/.32,0,1):0,[sk1,sk2]=skyAt(u),[,,far,mid]=skyAt(G&&Lg.i>=0?(Lg.i+.5)/10:u), // 산·땅 색(far·mid)은 구간 안에서 고정: 진행도로 계속 바꾸면 도트 팔레트 경계를 넘나들며 색이 왔다 갔다 한다
+  s0=clamp(W/58,4.5,9);
  V.fxo=lerp(V.fxo,(W<600?.66:.6)-(drv?.1*clamp(d.v/28,0,1):0),.03);const fx0=W*V.fxo;
  if(!drv)d.fx=V.fx=V.fx==null?d.fx:lerp(V.fx,d.x-tl-(G?G.gap:390),.08);else V.fx=d.fx;
  const gv=drv?d.gap:d.x-tl-d.fx,danger=drv&&(d.cl>0||d.ins>0||gv<240);
@@ -1700,13 +1714,13 @@ function supply(q,x,y,s){const c=cx,m=Math.max(2.4,s*1.6),k=supKind(q);
 // 떠오르는 글자 (연속 처치, 보급품)
 function pop(x,txt,col,big){V.pops.push({x,h:6,t:0,txt,col:col||'#fff',z:big||1});}
 function horde(X,Y,s,d){
- const c=cx,fxS=X(d.fx),uz=s*ZS;
+ const c=cx,rear=d.x-trainLen()+.6,fxS=X(Math.min(d.fx,rear)),uz=s*ZS; // 좀비 떼는 열차 꽁무니까지만 그린다. 열차 위에 보이는 좀비는 '매달림' 숫자만큼(d.cl)만
  if(fxS<-30){if(d.gap<420){const k=1-d.gap/420,g=c.createLinearGradient(0,0,30+90*k,0);g.addColorStop(0,'rgba(140,20,20,'+.5*k+')');g.addColorStop(1,'rgba(140,20,20,0)');c.fillStyle=g;c.fillRect(0,0,30+90*k,Hh);}return;}
  const gy=Y(d.fx),g=c.createLinearGradient(fxS-28*s,0,fxS+2*s,0);g.addColorStop(0,'rgba(7,9,7,.95)');g.addColorStop(1,'rgba(7,9,7,0)');c.fillStyle=g;c.fillRect(-10,gy-2.6*uz,fxS+2*s+10,Hh);
  for(let row=2;row>=0;row--){const dy=-row*.55*s,su=uz*(1-row*.08),a=SP.z[row];
-  for(let k=0;k<64;k++){const w=d.fx-k*1.8-row*.8-hsh(k*3+row)*1.2+(k<3?Math.sin(V.t*2+k)*1.2:0),x=X(w);if(x<-24)break;if(x>W+24)continue;
+  for(let k=0;k<64;k++){const w=Math.min(d.fx,rear)-k*1.8-row*.8-hsh(k*3+row)*1.2+(k<3?Math.sin(V.t*2+k)*1.2:0),x=X(w);if(x<-24)break;if(x>W+24)continue;
    const sc=su*(.9+.2*hsh(k*5+row)),y=Y(w)-.1*s+dy;spr(a,V.t*9+k*1.7+row,x,y,sc);if(row<2&&k<18)V.eyes.push(x+.4*sc,y-1.66*sc,sc);}}
- c.fillStyle='rgba(70,62,52,.16)';for(let k=0;k<5;k++){const w=d.fx-k*4-2;c.beginPath();c.arc(X(w),Y(w)-.4*s,(1.5+k*.6+Math.sin(V.t*2+k)*.3)*s,0,7);c.fill();}
+ c.fillStyle='rgba(70,62,52,.16)';for(let k=0;k<5;k++){const w=Math.min(d.fx,rear)-k*4-2;c.beginPath();c.arc(X(w),Y(w)-.4*s,(1.5+k*.6+Math.sin(V.t*2+k)*.3)*s,0,7);c.fill();}
 }
 function gore(x,v){V.gore.push({x,h:1,vx:v*.6+3,vh:4+v*.18,l:1.6,r:0,vr:8+Math.random()*6,k:'body'});for(let k=0;k<(RM?3:8);k++)V.gore.push({x,h:1+Math.random(),vx:v*.4+Math.random()*6-1,vh:2+Math.random()*5,l:.9,k:'drop'});}
 function compact(a,f,max){let j=0;for(let i=0;i<a.length;i++){const p=a[i];if(f(p))a[j++]=p;}a.length=j;if(j>max)a.splice(0,j-max);}
@@ -1774,7 +1788,7 @@ function hbar(d){
 let AC=null,MG=null,RV=null,NB=null,hG=null,gG=null,vG=null,sqG=null,SQO=null,gnG=null,rG=null,wG=null,muted=false,voices=0,WB=null,WDB=null,WFB=null;
 try{muted=localStorage.getItem(MKEY)==='1';}catch(e){}
 function audioInit(){
- if(AC){if(AC.state==='suspended')AC.resume();return;}
+ if(AC){if(AC.state==='suspended')AC.resume();mfUnlock();return;}
  try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){AC=null;return;}
  const cmp=AC.createDynamicsCompressor();cmp.threshold.value=-16;cmp.knee.value=12;cmp.ratio.value=5;cmp.attack.value=.004;cmp.release.value=.25;cmp.connect(AC.destination);
  MG=AC.createGain();MG.gain.value=muted?0:.6;const hs=AC.createBiquadFilter();hs.type='highshelf';hs.frequency.value=4500;hs.gain.value=-9;MG.connect(hs);hs.connect(cmp);
@@ -1794,6 +1808,7 @@ function audioInit(){
  wG=gn();f=flt('bandpass',500,.4);src().connect(f);f.connect(wG);
  // 쇠 갈림: 낮게 깎이는 잡음 + 덜덜 떨리는 톱니파 (커브 과속·탈선)
  gnG=gn();f=flt('bandpass',190,1.1);src().connect(f);f.connect(gnG);const go=AC.createOscillator();go.type='sawtooth';go.frequency.value=46;const gl=AC.createOscillator();gl.frequency.value=13;const glg=AC.createGain();glg.gain.value=18;gl.connect(glg);glg.connect(go.frequency);const gf=flt('lowpass',380,.8);go.connect(gf);gf.connect(gnG);go.start();gl.start();
+ mfInit();mfUnlock();
 }
 function out(n,rv){n.connect(MG);if(rv&&RV){const s=AC.createGain();s.gain.value=rv;n.connect(s);s.connect(RV);}}
 function nz(dur,type,fr,q,gain,when,rv,pri){if(!AC||(pri===0&&voices>30))return;const t=AC.currentTime+(when||0),s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NB;f.type=type;f.frequency.value=fr;f.Q.value=q;g.gain.setValueAtTime(Math.max(.0002,gain),t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(f);f.connect(g);out(g,rv);voices++;s.onended=()=>voices--;s.start(t,Math.random()*Math.max(0,2.4-dur));s.stop(t+dur+.02);}
@@ -1864,7 +1879,28 @@ function ambient(dt){if(!AC||!hG)return;const t=AC.currentTime;[gG,vG,sqG,rG,gnG
  V.gt-=dt;if(V.gt<=0){V.gt=2+Math.random()*4;if(mode==='title'||mode==='station')SFX.groan(.18);}
  V.ft=(V.ft==null?5:V.ft)-dt;if(V.ft<=0){V.ft=22+Math.random()*18;if(mode==='title'||mode==='station')SFX.far();}}
 function soundIdle(){if(!AC||!hG)return;const t=AC.currentTime;[hG,gG,vG,sqG,rG,wG,gnG].forEach(n=>n.gain.setTargetAtTime(0,t,.2));}
-// ---------- 배경음악 ----------
+// ---------- 배경음악 파일 (music/*.mp3, 모두 OpenGameArt의 CC0 곡. 출처는 music/CREDITS.md) ----------
+// 두 오디오 요소를 번갈아 써서 곡이 바뀔 때 1~2초에 걸쳐 겹쳐 넘긴다. 웹 서버로 열면 Web Audio 볼륨(MG)을 거쳐 소리 끄기·일시정지와 맞물린다
+// file:// 로 열면 Chrome이 Web Audio 연결을 막으므로 요소 볼륨으로 조절한다. 파일을 못 읽으면 그 곡만 아래의 코드 연주 음악으로 대신한다
+// 휴대폰(iOS)은 사용자가 누른 순간에만 재생을 허락하므로, 누를 때마다 쉬는 요소에 무음 파일을 한 번 틀어 재생 권한을 열어 둔다
+const MFILE={T:'title',S:'station',L0:'leg1',L1:'leg2',L2:'leg3',L3:'leg4',L4:'leg5',L5m:'leg6m',L5r:'leg6r',L6:'leg7',L7:'leg8',L8:'leg9',L9:'leg10'};
+const MSIL='data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAABAAAAlgAenp6enp6enp6enp6enp6enp6enp6enp6pqampqampqampqampqampqampqampqamptPT09PT09PT09PT09PT09PT09PT09PT09P/////////////////////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQCcQAAAAAAAAJY+/rsqgAAAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
+const MA={a:[],cur:0,f:'',fail:{}};
+function mfInit(){if(MA.a.length||typeof Audio==='undefined')return;for(let i=0;i<2;i++){const el=new Audio(),o={el,g:null,v:0,f:''};el.loop=true;el.preload='auto';
+ if(location.protocol!=='file:'&&AC&&MG){try{const src=AC.createMediaElementSource(el);o.g=AC.createGain();o.g.gain.value=0;src.connect(o.g);o.g.connect(MG);}catch(e){o.g=null;}}
+ el.addEventListener('error',()=>{if(o.f&&o.f!=='-')MA.fail[o.f]=1;});MA.a.push(o);}}
+function mfUnlock(){for(const o of MA.a){if(o.f)continue;o.f='-';o.el.src=MSIL;const p=o.el.play();const done=()=>{if(o.f==='-'){o.el.pause();o.f='';}};if(p&&p.then)p.then(done,done);else done();}}
+// 이번 프레임에 틀 곡을 정하고 볼륨을 옮긴다. 파일로 못 트는 곡이면 코드 연주용 키를 돌려준다
+function mfile(dt){const k=mkey(),f=k?MFILE[k[0]==='S'?'S':k]||'':'',use=!!(f&&MA.a.length&&!MA.fail[f]);
+ if(use&&f!==MA.f){MA.cur=(MA.cur+1)%MA.a.length;const o=MA.a[MA.cur];o.f=f;o.v=0;o.el.src='music/'+f+'.mp3';const p=o.el.play();if(p&&p.catch)p.catch(()=>{});MA.f=f;}
+ if(!use)MA.f='';
+ const base=paused?.15:.42; // 효과음 밑: 음악 최고 약 -19dBFS (주행음 -30~-20, 충돌음 -5~-8)
+ MA.a.forEach((o,i)=>{const on=use&&i===MA.cur&&o.f===f,tg=on?1:0;o.v+=(tg-o.v)*clamp(dt*(on?1.2:2),0,1);
+  if(on&&o.el.paused&&o.el.readyState>1){const p=o.el.play();if(p&&p.catch)p.catch(()=>{});}
+  if(o.g)o.g.gain.value=o.v*base;else o.el.volume=clamp(o.v*base*(muted?0:.6),0,1);
+  if(!on&&o.v<.004&&o.f&&o.f!=='-'){o.el.pause();o.f='';o.v=0;}});
+ return use?'':k;}
+// ---------- 배경음악 (파일이 없을 때 대신 쓰는 코드 연주) ----------
 // 구간마다 다른 곡을 코드로 연주한다: 조성(r 으뜸음 MIDI, sc 음계)·빠르기·화음 진행(pr, 음계 도수)·멜로디 악기·베이스 박자·멜로디 밀도·북(dr)
 // 역 화면은 다음 구간 조성으로 잔잔하게, 타이틀은 따로. 좀비 떼가 가까울수록(M.ti) 북과 하이햇이 붙고 멜로디가 잦아진다
 const SCL={min:[0,2,3,5,7,8,10],dor:[0,2,3,5,7,9,10],phr:[0,1,3,5,7,8,10],maj:[0,2,4,5,7,9,11],lyd:[0,2,4,6,7,9,11],hmn:[0,2,3,5,7,8,11],pmn:[0,3,5,7,10]};
@@ -1907,7 +1943,7 @@ function mstep(p,i,t,sd){const bar=Math.floor(i/8),q=i%8,ch=p.pr[Math.floor(bar/
  const dr=p.dr+(ti>.35?1:0)+(ti>.7?1:0);
  if(dr>=1&&(q===0||q===4))mdrum('kick',t,.16+.12*ti);if(dr>=2&&(q===2||q===6))mdrum('kick',t,.08);if(dr>=2&&q%2)mdrum('hat',t,.035+.03*ti);if(dr>=3)mdrum('hat',t+sd/2,.025);}
 function music(dt){if(!AC||!MG||!NB)return;if(!MU){MU=AC.createGain();MU.gain.value=0;MU.connect(MG);const r=AC.createGain();r.gain.value=.3;MU.connect(r);r.connect(RV);}
- const t=AC.currentTime,k=mkey();M.ti+=((M.tt||0)-M.ti)*clamp(dt*.8,0,1);if(mode!=='drive')M.tt=0;
+  const t=AC.currentTime,k=mfile(dt);M.ti+=((M.tt||0)-M.ti)*clamp(dt*.8,0,1);if(mode!=='drive')M.tt=0;
  if(k!==M.key&&!M.sw){M.sw=t+.8;MU.gain.setTargetAtTime(0,t,.2);}
  if(M.sw&&t>=M.sw){M.sw=0;M.key=k;M.p=k?mpiece(k):null;M.step=0;M.next=t+.05;M.deg=3;}
  if(!M.sw)MU.gain.setTargetAtTime(M.p?(paused?.12:.35):0,t,.6); // 효과음 밑에 깔리게: 음악 최고 약 -26dBFS (주행음 -30~-20, 충돌음 -5~-8)
@@ -2058,7 +2094,7 @@ function trainRear(x,y,w,h,t){const c=MX,l=x-w/2;if(w<2){c.fillStyle='#1b1a1c';c
 // 한 프레임에서 오류가 나도 루프는 계속 돈다. 느린 기기는 해상도를 자동으로 낮춘다.
 let last=0,acc=0;
 function frame(dt){
- V.t+=dt;V.dt=dt;
+ if(!(paused&&mode==='drive'))V.t+=dt;V.dt=dt; // 일시정지 중엔 애니메이션 시계도 멈춘다 (좀비가 제자리걸음하지 않게)
  music(dt);
  if(mode==='cine'&&CN){ambient(dt);cineFrame(dt);return;}
  if(mode==='drive'&&!paused&&D){
