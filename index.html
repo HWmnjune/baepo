@@ -693,7 +693,14 @@ function buildLeg(i){
  for(let k=0;k<ns;k++){let x=L*(.22+.56*(k+.25+R()*.5)/ns);
   for(let t=0;t<3;t++){for(const q of cur)if(x>q.a-60&&x<q.b+40)x=q.b+60;for(const r of run)if(Math.abs(x-r.p)<120)x=r.p+120;for(const z of zs)if(Math.abs(x-z.p)<60)x=z.p+60;}
   if(x<L-380)sup.push({p:x,k:SUPK[R()*4|0]});}
- return{i,L,cur,hills,run,zs,sup,h:p.h,brake,bridge:!!p.bridge,m:p.m,T:Math.round(L/15)+25};
+ // 터널: 산이 있는 구간에만 (인삼밭 산비탈·무전탑 언덕·산길·골짜기). 태울 사람·보급품·역과는 겹치지 않게 둔다
+ // 커브와 좀비는 굴 안에서도 표지·모습이 보이므로 겹쳐도 된다. 단 커브 표지(커브 25m 앞)는 굴 밖이나 굴 입구 근처에 오도록 커브 시작이 굴 입구에서 40m 안쪽이면 피한다
+ const tun=[],nt={2:1,4:1,5:G.route==='r'?0:2,7:1}[i]||0;
+ for(let k=0;k<nt;k++)for(let t=0;t<40;t++){const len=150+R()*90,a=L*(.15+.7*R()),b=a+len,cl=(x,m)=>x>a-m&&x<b+m;
+  if(a<260||b>L-420||cur.some(q=>q.a>a+40&&q.a<b)||run.some(r=>cl(r.p,90))||sup.some(q=>cl(q.p,90))||tun.some(q=>q.b>a-160&&q.a<b+160))continue;
+  tun.push({a,b});break;}
+ tun.sort((x,y)=>x.a-y.a);
+ return{i,L,cur,hills,run,zs,sup,tun,h:p.h,brake,bridge:!!p.bridge,m:p.m,T:Math.round(L/15)+25};
 }
 function elev(Lg,x){let e=0;for(const h of Lg.hills)e+=h.h*sm((x-h.a)/(h.b-h.a));return e;}
 function grade(Lg,x){let g=0;for(const h of Lg.hills){const w=h.b-h.a;g+=h.h*smd((x-h.a)/w)/w;}return g;}
@@ -1047,7 +1054,7 @@ function handleEv(){
    case 'bfail':banner('브레이크 고장!','red');SFX.alarm();vib(80);break;
    case 'pay':banner(e.s);SFX.chime();break;
    case 'swarn':toast('현서: 놈들이 곧 몰려와요!','gray');SFX.radio();break;
-   case 'surge':SFX.roar();break;
+   case 'surge':SFX.roar(.15+.85*(d.gap<0?1:clamp(1-d.gap/320,0,1)));break;
    case 'sun':banner('해가 떠오른다');SFX.chime();break;
    case 'blast':banner('다리 폭파!');SFX.boom();V.boom={x:e.x,t:0};V.shake=2.2;flash(.75);vib(180);for(let k=0;k<30;k++)V.gore.push({x:e.x+(Math.random()-.5)*10,h:Math.random()*4,vx:(Math.random()-.5)*18,vh:4+Math.random()*13,l:2.2,r:0,vr:(Math.random()-.5)*10,k:'deb'});break;
   }}
@@ -1114,7 +1121,7 @@ let W=0,Hh=0,DPR=1,NT=0,PX=2,TD=1;
 const C={rail:'#6a5a52',slp:'#2a1c16',train:'#1b1a1c',train2:'#3a393d',rim:'rgba(240,196,150,.5)',win:'#ffcf7a',brass:'#b8925a',amber:'#f0a83a',ink:'#ece6d8',ink2:'#8a929c',z1:'#6e7d62',z2:'#4c5944',z3:'#323b2c',warm:'#e8b878',blood:'#7d1414',toxic:'#a3d16c'};
 const ZS=1.8; // 사람·좀비는 실제보다 크게 그려 잘 보이게
 const SKY=[[0,'#2e1418','#d4622c'],[.12,'#2a1218','#b84c2a'],[.3,'#221016','#963c26'],[.75,'#1c0e14','#7a3022'],[.9,'#2c1c34','#b05c48'],[1,'#3a5680','#f0aa68']]; // 불타는 도시에 물든 붉은 밤 → 새벽
-const hx2=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const hx2=h=>{if(h.length===4)h='#'+h[1]+h[1]+h[2]+h[2]+h[3]+h[3];return[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];}; // '#000'처럼 3자리도 읽는다 (예전엔 NaN이 돼 색 지정이 무시됐다)
 const mixA=(A,B,t)=>A.map((v,i)=>Math.round(v+(B[i]-v)*t)),rgb=a=>'rgb('+a.join(',')+')';
 function skyAt(u){let i=0;while(i<SKY.length-2&&u>SKY[i+1][0])i++;const a=SKY[i],b=SKY[i+1],t=clamp((u-a[0])/(b[0]-a[0]),0,1),top=mixA(hx2(a[1]),hx2(b[1]),t),bot=mixA(hx2(a[2]),hx2(b[2]),t);return[rgb(top),rgb(bot),rgb(mixA(bot,[18,8,8],.46)),rgb(mixA(bot,[18,8,8],.73))];}
 function rgbA(h,a){if(h[0]==='#'){const v=hx2(h);return'rgba('+v[0]+','+v[1]+','+v[2]+','+a+')';}const m=h.match(/[\d.]+/g)||[0,0,0];return'rgba('+m[0]+','+m[1]+','+m[2]+','+a+')';}
@@ -1205,6 +1212,18 @@ function house(c,x,y,h,col,win,mark){const w=h*1.25;c.fillStyle=col;c.fillRect(x
  if(win){c.fillStyle=win;c.fillRect(x-w*.3,y-h*.42,LW(w*.16),LW(h*.14));}
  if(mark){c.strokeStyle='#8e2016';c.lineWidth=LW(h*.07);const mx=x+w*.16,my=y-h*.3,r=h*.11;c.beginPath();c.moveTo(mx-r,my-r);c.lineTo(mx+r,my+r);c.moveTo(mx+r,my-r);c.lineTo(mx-r,my+r);c.stroke();}
  c.fillStyle=col;c.strokeStyle=col;}
+// 버려진 시골집: 배경 격자(PX)에 맞춘 작은 도트 그림 4종(박공·넓은 우진각·이층·헛간 딸린 집). 번호 k마다 다른 집이 나온다
+// r 지붕, c 굴뚝, w 벽, d 문·검은 창, l 창(밤에 가끔 불). 벽은 바탕보다 밝고 지붕은 어둡게 해 집으로 읽히게 한다
+// 붉은 X(감염 표시)는 창 하나를 벽색 판자로 막고 그 위에 대각선으로 칠한다. 작은 집(HUTM)에는 그리지 않는다. 작을 때 그리면 빨간 점으로 보이기 때문
+// 멀리 있어 작은 집(높이 9칸 미만)은 더 작은 그림(HUTM)을 써서 가까운 집보다 작고 단순하게 보이게 한다
+const HUTS=[["....r......","...rrr..c..","..rrrrr.c..",".rrrrrrrrr.","rrrrrrrrrrr",".wwwwwwwww.",".wllwwwwww.",".wllwwwddw.",".wwwwwwddw."],["...rrrrrrrrr...","..rrrrrrrrrrr..",".rrrrrrrrrrrrr.","rrrrrrrrrrrrrrr",".wwwwwwwwwwwww.",".wddwwllwwwllw.",".wddwwllwwwllw.",".wddwwwwwwwwww."],["....r....","...rrr...","..rrrrr..",".rrrrrrr.","rrrrrrrrr",".wwwwwww.",".wllwllw.",".wwwwwww.",".wllwddw.",".wwwwddw."],[".....r.......","....rrr......","...rrrrr..c..","..rrrrrrr.c..",".rrrrrrrrrrr.","rrrrrrrrrrrrr",".wwwwwwwwwww.",".wdddwwwwllw.",".wdddwwwwllw.",".wdddwwwwwww."]],HUTM=[["..rrr..",".rrrrr.","rrrrrrr",".wwwww.",".wlwdw.",".wwwdw."],["..rrrrr..",".rrrrrrr.","rrrrrrrrr",".wwwwwww.",".wlwwwdw.",".wwwwwdw."],["..rr..",".rrrr.","rrrrrr",".wwww.",".wlww.",".wwdw.",".wwdw."],[".....c..","..rrrc..",".rrrrrr.","rrrrrrrr",".wwwwww.",".wlwwdw.",".wwwwdw."]],HUTX=[[1,5],[11,4],[1,5],[9,6]];
+function hut(c,x,y,h,col,k,mark,lit,wl){const mini=h/PX<9,L=mini?HUTM:HUTS,vi=Math.floor(hsh(k*7+5)*L.length),sp=L[vi],sc=Math.max(1,Math.floor(h/PX/12)),u=PX*sc,rows=sp.length,cols=sp[0].length,
+ x0=Math.round((x-cols*u/2)/PX)*PX,y0=Math.round(y/PX)*PX-rows*u,on=lit&&hsh(k*13+1)>.4,
+ dk=tint(col,'#050404',.8),C={r:tint(col,'#050404',.55),c:tint(col,'#050404',.55),w:tint(col,'#a89080',wl||.4),d:dk,l:on?lit:dk};
+ for(let j=0;j<rows;j++){const row=sp[j];for(let i=0;i<cols;i++){const ch=row[i];if(ch==='.')continue;c.fillStyle=C[ch];c.fillRect(x0+i*u,y0+j*u,u,u);}}
+ if(mark&&!mini){const [mi,mj]=HUTX[vi],mx=x0+mi*u,my=y0+mj*u,n=3*sc,th=sc>1?2:1;c.fillStyle=C.w;c.fillRect(mx,my,3*u,3*u);c.fillStyle='#9a2418';
+  for(let i=0;i<n;i++)for(let t=0;t<th&&i+t<n;t++){c.fillRect(mx+(i+t)*PX,my+i*PX,PX,PX);c.fillRect(mx+(n-1-i-t)*PX,my+i*PX,PX,PX);}}
+ c.fillStyle=col;c.strokeStyle=col;}
 function reeds(c,x,y,h,t){c.lineWidth=LW(h*.04);c.beginPath();for(let i=0;i<6;i++){const dx=(i-2.5)*h*.09,sw=Math.sin(t*1.7+i*1.3)*h*.07,hh=h*(.62+.38*hsh(i*13+Math.round(x)));c.moveTo(x+dx,y);c.quadraticCurveTo(x+dx,y-hh*.6,x+dx*1.4+sw,y-hh);}c.stroke();
  for(let i=0;i<6;i+=2){const dx=(i-2.5)*h*.09,sw=Math.sin(t*1.7+i*1.3)*h*.07,hh=h*(.62+.38*hsh(i*13+Math.round(x)));c.fillRect(x+dx*1.4+sw-h*.035,y-hh-h*.04,LW(h*.07),LW(h*.2));}}
 // 갈대: 가는 줄기 끝에 ㅗ 모양 이삭. 줄기는 가늘고 어둡게, 이삭은 굵게 해 十가 아니라 ㅗ로 읽히게
@@ -1222,8 +1241,30 @@ function cliffs(par,yb,hm,camX,s,col,fallP,seg){const c=cx;scat(par,seg||80,camX
   c.fillStyle=col;c.beginPath();c.moveTo(x0-cw*.08,yb+2);c.lineTo(x0,top+ch*.08);c.lineTo(x0+cw*.15,top);for(let i=1;i<6;i++)c.lineTo(x0+cw*(.15+.14*i),top+ch*.04*hsh(k*9+i));c.lineTo(x0+cw,top+ch*.1);c.lineTo(x0+cw*1.06,yb+2);c.closePath();c.fill();
   c.fillStyle='rgba(255,210,170,.16)';c.fillRect(x0+cw*.02,top+ch*.08,PX,ch*.9);for(let i=1;i<7;i++)c.fillRect(x0+cw*i/7,top+ch*(.1+.05*hsh(k+i)),PX,ch*(.5+.4*hsh(k*3+i)));
   c.fillStyle='rgba(60,90,50,.55)';c.fillRect(x0+cw*.1,top,cw*.8,PX*2);
-  if(h>1-fallP){const fx=x0+cw*(.35+.3*hsh(k+5)),fw=Math.max(PX*2,cw*.06);c.fillStyle='rgba(220,232,240,.55)';c.fillRect(fx,top+ch*.04,fw,ch*.96);c.fillStyle='rgba(255,255,255,.75)';for(let j=0;j<6;j++){const yy=top+((V.t*ch*.6+j*ch/6)%ch);c.fillRect(fx,yy,fw,PX*2);}
-   c.fillStyle='rgba(225,235,240,.3)';for(let j=0;j<3;j++){c.beginPath();c.arc(fx+fw/2+(j-1)*fw*1.5,yb-PX*2,fw*(1.6+Math.sin(V.t*2+j)*.3),0,7);c.fill();}}});}
+  if(h>1-fallP)waterfall(c,k,x0,cw,top,ch,yb,col);});}
+// 폭포: 이웃한 절벽끼리 생김새가 다르다 (0 곧게 떨어지는 물줄기, 1 넓은 물막, 2 바람에 휘어 물안개로 흩어지는 물줄기, 3 두 단 폭포)
+// 물줄기는 아래로 갈수록 넓어지고 가장자리가 출렁인다. 바위 턱에 부딪혀 하얀 거품·물방울·물안개가 인다. 턱을 절벽 중간에 둬서 앞 언덕에 가려지지 않게 한다
+const WFC=['#5a78a4','#8aa6c8','#c0c4ca','#e9ece9'];
+function waterfall(c,k,x0,cw,top,ch,yb,col){const ty=((k*3+1)%4+4)%4,P=PX,rk=tint(col,'#000000',.3);
+ const fx=x0+cw*(.3+.3*hsh(k+5)),thin=Math.max(P*2,cw*.05),land=top+ch*(.52+.1*hsh(k*3+7));
+ c.fillStyle=WFC[0];c.fillRect(fx-cw*.14,top,cw*.14+thin,PX);c.fillStyle=WFC[2];c.fillRect(fx-cw*.1+(V.t*cw*.12)%(cw*.1),top,PX*2,PX); // 절벽 위를 흘러와 떨어지는 개울
+ const ledge=(x,y,w)=>{c.fillStyle=rk;c.fillRect(x-w/2,y,w,P*2);c.fillRect(x-w*.35,y+P*2,w*.7,P);};
+ if(ty===0){const e=strand(c,k,fx,top,land,thin,0);ledge(e,land,thin*6);splash(c,k,e,land,thin,1);strand(c,k+9,e-thin*.3,land+P*2,yb,thin*.6,0);}
+ else if(ty===1){const w=Math.max(P*5,cw*.2),e=strand(c,k,fx,top,land,w,0);ledge(e,land,w*2);splash(c,k,e,land,w*.5,1.3);strand(c,k+9,e-w*.35,land+P*2,yb,w*.7,0);}
+ else if(ty===2){const bend=(hsh(k)<.5?-1:1)*cw*.08,e=strand(c,k,fx,top,land+ch*.08,thin*.8,bend);mist(c,k,e,land+ch*.08,thin*1.4,1.2);}
+ else{const mid=top+ch*.3,e1=strand(c,k,fx,top,mid,thin,0);ledge(e1+cw*.05,mid,cw*.24);splash(c,k,e1,mid,thin*.8,.7);const e2=strand(c,k+4,e1+cw*.1,mid+P*2,land,thin*1.3,0);ledge(e2,land,thin*7);splash(c,k+4,e2,land,thin*1.2,1.1);}}
+// 물줄기를 한 줄(PX)씩 그린다: 아래로 갈수록 넓어지고, 가장자리가 시간에 따라 출렁이며, 흰 결이 아래로 흐른다. bend는 바람에 휘는 정도. 바닥 가운데 x를 돌려준다
+function strand(c,k,x,y0,y1,w,bend){const P=PX,hgt=y1-y0,t=V.t,fr=Math.floor(t*9);let cxm=x+w/2;if(hgt<=P)return cxm;
+ for(let y=y0,r=0;y<y1;y+=P,r++){const f=(y-y0)/hgt,ww=w*(1+.45*f),jl=(hsh(r*7+k*13+fr)>.6?P:0),jr=(hsh(r*5+k*17+fr+3)>.6?P:0),cx0=x+w/2+bend*f*f,l=cx0-ww/2-jl;cxm=cx0;
+  c.fillStyle=WFC[1];c.fillRect(l,y,ww+jl+jr,P);c.fillStyle=WFC[0];c.fillRect(l+ww*.62,y,Math.max(P,ww*.2),P);c.fillStyle=WFC[2];c.fillRect(l,y,P,P);
+  if(((r-Math.floor(t*14)+k*3)%5+5)%5===0){c.fillStyle=WFC[3];c.fillRect(l+Math.floor(hsh(r+k)*ww*.6),y,Math.max(P,ww*.35),P);}}
+ c.fillStyle=WFC[3];c.fillRect(x-P,y0,w+P*2,P);return cxm;}
+// 떨어지는 곳: 출렁이는 얕은 물, 끓어오르는 하얀 거품, 포물선으로 튀는 물방울, 피어오르는 물안개 (z: 세기)
+function splash(c,k,x,y,w,z){const P=PX,t=V.t;c.fillStyle=WFC[0];c.fillRect(x-w*1.8,y-P,w*3.6,P);
+ for(let i=-3;i<=3;i++){const a=Math.abs(Math.sin(t*8+i*1.7+k)),hh=Math.max(P,w*(.5+1.3*a)*(1-Math.abs(i)*.22)*z);c.fillStyle=Math.abs(i)>1?WFC[2]:WFC[3];c.fillRect(x+i*w*.42-P/2+i*hh*.15,y-P-hh,P,hh);}
+ c.fillStyle=WFC[3];for(let i=0;i<8;i++){const ph=(t*1.7+hsh(k*5+i))%1,dir=i%2?1:-1,dx=dir*(w*.5+w*2.4*hsh(k+i*7))*ph*z,hh=w*(2+2.2*hsh(k*3+i))*z;c.fillRect(x+dx,y-P*2-hh*4*ph*(1-ph),P,P);}
+ mist(c,k,x,y,w,z);}
+function mist(c,k,x,y,w,z){for(let i=0;i<3;i++){const ph=(V.t*.35+i/3+hsh(k+i))%1;c.fillStyle='rgba(225,232,238,'+(.36*(1-ph))+')';c.beginPath();c.arc(x+(i-1)*w*1.2,y-PX*2-ph*w*3.5*z,Math.max(PX,w*(.6+ph)*z),0,7);c.fill();}}
 function bigTree(c,x,y,h,col){c.fillStyle=col;c.beginPath();c.moveTo(x-h*.12,y);c.lineTo(x-h*.05,y-h*.45);c.lineTo(x+h*.05,y-h*.45);c.lineTo(x+h*.14,y);c.fill();c.fillRect(x-h*.3,y-h*.5,h*.6,LW(h*.04));
  c.beginPath();for(const [dx,dy,r] of [[0,-.68,.3],[-.32,-.58,.24],[.33,-.6,.25],[-.18,-.86,.22],[.2,-.85,.22],[-.5,-.48,.15],[.52,-.5,.15]]){c.moveTo(x+dx*h+r*h,y+dy*h);c.arc(x+dx*h,y+dy*h,r*h,0,7);}c.fill();
  c.fillStyle='rgba(255,210,170,.14)';c.beginPath();c.arc(x-h*.2,y-h*.92,h*.12,0,7);c.fill();}
@@ -1241,7 +1282,7 @@ function back(bm,d,u,sk2,far,mid,base,s,Lg){
  case 'river':{// 강 건너 붉은 X 표시가 남은 마을
   ridge(.06,far,base-Hh*.13,Hh*.08,5.1,x,f,0);
   const bank=tint(mid,far,.25);c.fillStyle=bank;c.fillRect(0,base-Hh*.05,W,Hh);
-  scat(.22,10,x,m,(sx,k,h)=>{if(h<.22)return;house(c,sx,base-Hh*.048,Hh*(.025+.025*h),bank,h>.9&&NT>.3?lit:null,h>.5);});
+  scat(.22,10,x,m,(sx,k,h)=>{if(h<.22)return;hut(c,sx,base-Hh*.046,Hh*(.02+.02*h),bank,k,h>.5,h>.9&&NT>.3?lit:null);});
   water(base-Hh*.03,base+2,mid,sk2,.4,x,s);break;}
  case 'hill':{// 무전탑이 선 먼 언덕, 나무가 듬성듬성한 가까운 언덕
   const yb=base-Hh*.17,amp=Hh*.1;ridge(.05,far,yb,amp,1.9,x,f,0);cliffs(.07,base-Hh*.06,Hh*.24,x,f,tint(far,mid,.3),.45,90);
@@ -1416,6 +1457,24 @@ function stationArt(si){const cvs=$('stArt');if(!cvs||!cvs.clientWidth)return;co
  }finally{W=sv.W;Hh=sv.Hh;cx=sv.cx;NT=sv.NT;LT=sv.LT;}}
 
 // 구간 가운데 다리: 돌다리 → 클로드사랑방의 돌다리(아치), 강변길의 약한 다리(철교) (사람·보급품이 없는 곳)
+// 터널 (뒤층, 도트 풍경): 산 덩어리 → 어두운 굴 안 → 벽등과 갈비 기둥. 레일은 이 뒤에 그려져 굴 바닥에 보인다
+function tunnelBack(q,X,Y,s,mid,w0,w1){if(q.b+70<w0||q.a-70>w1)return;const c=cx,rock=tint(mid,'#1c1410',.45),moss=tint(mid,'#2e3a22',.5),ceil=9.6,st=3;
+ const sl=55,top=w=>{const f=clamp((w-q.a+sl)/sl,0,1)*clamp((q.b+sl-w)/sl,0,1),e=f*f*(3-2*f);return Y(w)-e*(ceil+2.4+3.2*(.5+.5*Math.sin(w*.031+q.a))+1.4*Math.sin(w*.11+q.b))*s;};
+ c.fillStyle=rock;c.beginPath();c.moveTo(X(q.a-sl),Y(q.a-sl)+2);for(let w=q.a-sl;w<=q.b+sl;w+=st)c.lineTo(X(w),Math.min(Y(w)+1,top(w)));c.lineTo(X(q.b+sl),Y(q.b+sl)+2);c.closePath();c.fill();
+ c.fillStyle=tint(rock,'#000000',.3);for(let w=Math.ceil((q.a-sl)/7)*7;w<q.b+sl;w+=7){const h=hsh(Math.round(w)*3),y=top(w)+(1.5+h*5)*s;if(y<Y(w)-ceil*s||w<q.a||w>q.b)c.fillRect(X(w),Math.min(y,Y(w)-PX),(2+h*3)*s,PX);} // 바위 결
+ c.strokeStyle=moss;c.lineWidth=PX*2;c.beginPath();for(let w=q.a-sl;w<=q.b+sl;w+=st){const y=Math.min(Y(w),top(w));w===q.a-sl?c.moveTo(X(w),y):c.lineTo(X(w),y);}c.stroke();
+ c.fillStyle=tint(rock,'#000000',.45);for(let w=Math.ceil((q.a-sl*.6)/11)*11;w<q.b+sl*.6;w+=11){const h=hsh(Math.round(w)*7+1);if(h<.45)continue;pine(c,X(w),top(w)+PX,(4+5*h)*s);} // 산 위 소나무
+ const a=Math.max(q.a,w0-5),b=Math.min(q.b,w1+5);
+ if(b>a){c.fillStyle='#0b0807';c.beginPath();c.moveTo(X(a),Y(a)+1);for(let w=a;w<=b;w+=st)c.lineTo(X(w),Y(w)-ceil*s);c.lineTo(X(b),Y(b)-ceil*s);c.lineTo(X(b),Y(b)+1);c.closePath();c.fill();
+  c.fillStyle='#1a120e';for(let w=Math.ceil(a/12)*12;w<b;w+=12)c.fillRect(X(w),Y(w)-ceil*s,PX,ceil*s);
+  for(let w=Math.ceil(a/28)*28+14;w<b;w+=28){const x=X(w),y=Y(w)-6.2*s;c.fillStyle='#3a2a1a';c.fillRect(x-.4*s,y-.2*s,.8*s,.9*s);c.fillStyle='#ffb347';c.fillRect(x-.25*s,y,.5*s,.5*s);light(x,y,7*s,.8,'o');}}
+}
+// 터널 (앞층, 선명한 층): 굴 안을 어둡게 덮어 열차가 굴 속에 든 것처럼 보이게 하고, 입구의 돌 벽(쐐기돌 아치)을 열차 앞에 그린다
+function tunnelFront(q,X,Y,s,w0,w1){if(q.b+4<w0||q.a-4>w1)return;const c=MX,ceil=9.6,a=Math.max(q.a,w0-5),b=Math.min(q.b,w1+5);
+ if(b>a){c.fillStyle='rgba(6,4,4,.58)';c.beginPath();c.moveTo(X(a),Y(a)+2);for(let w=a;w<=b;w+=3)c.lineTo(X(w),Y(w)-ceil*s);c.lineTo(X(b),Y(b)-ceil*s);c.lineTo(X(b),Y(b)+2);c.closePath();c.fill();}
+ for(const e of[q.a,q.b])if(e>w0-8&&e<w1+8){const x=X(e),y=Y(e),w=2.4*s,t=y-(ceil+2)*s;c.fillStyle='#4a3c36';c.fillRect(x-w/2,t,w,y-t+2);
+  c.fillStyle='#2b1f1a';for(let j=1;j<6;j++)c.fillRect(x-w/2,t+j*(y-t)/6,w,Math.max(1,s*.18));for(let j=0;j<6;j++)c.fillRect(x+(j%2?-.1:.25)*s,t+j*(y-t)/6,Math.max(1,s*.18),(y-t)/6);
+  c.fillStyle='#6a5a52';c.fillRect(x-w/2,t,w,Math.max(1,s*.3));c.fillRect(x-.5*s,t-.7*s,1*s,.9*s);}}
 function spans(Lg){if(Lg._sp)return Lg._sp;const r=[];
  if(Lg.i===3){let a=Lg.L*.4;for(let t=0;t<4;t++)for(const p of[...Lg.run.map(q=>q.p),...Lg.sup.map(q=>q.p)])if(p>a-30&&p<a+190)a=p+40;if(a+160<Lg.L-300)r.push({a,b:a+160,st:1});}
  for(const q of Lg.cur)if(q.lb==='약한 다리')r.push({a:q.a,b:q.b});
@@ -1445,7 +1504,7 @@ function props(Y,s,d,fx0,col,bm,inS){const c=cx,par=.82,seg=30,cam=d.x*par,w0=ca
   case 'r':for(let j=0;j<3;j++){const rh=(2.2+1.4*hsh(k+j))*s,rx=x+(j-1)*(bm==='reed'?2.2:1.5)*s;if(bm==='reed'){c.fillStyle='#6a5230';reedO(c,rx,y+.2*s,rh*1.3,V.t+k+j);c.fillStyle=col;}else reeds(c,rx,y+.2*s,rh,V.t+k+j);}break;
   case 'o':c.beginPath();c.moveTo(x-2.6*s,y-1.1*s);c.lineTo(x+2.6*s,y-1.1*s);c.lineTo(x+1.8*s,y);c.lineTo(x-2*s,y);c.fill();c.fillRect(x-.8*s,y-2*s,1.6*s,.9*s);break;
   case 'f':c.lineWidth=LW(.18*s);c.beginPath();for(let j=0;j<4;j++){const fx=x+(j-1.5)*1.4*s;c.moveTo(fx,y);c.lineTo(fx,y-1.3*s);}c.moveTo(x-2.3*s,y-1*s);c.lineTo(x+2.3*s,y-1*s);c.moveTo(x-2.3*s,y-.5*s);c.lineTo(x+2.3*s,y-.5*s);c.stroke();break;
-  case 'h':house(c,x,y,(3.4+1.6*q)*s,col,null,bm==='river'&&q>.4);break;
+  case 'h':hut(c,x,y,(3.4+1.6*q)*s,col,k,bm==='river'&&q>.4,null,.24);break;
   case 'n':house(c,x,y,2.6*s,col,null,0);break;
   case 't':tree(c,x,y,(5+3*q)*s);break;
   case 'u':c.beginPath();c.arc(x,y-.6*s,.9*s,0,7);c.moveTo(x+1.4*s,y);c.arc(x+.9*s,y-.4*s,.6*s,0,7);c.fill();break;
@@ -1581,6 +1640,7 @@ function draw(){
   c.fillStyle=GC[0];c.beginPath();for(let sx=-2;sx<=W+8;sx+=8)c.lineTo(sx,Y(d.x+(sx-fx0)/s)+1);for(let sx=W+8;sx>=-2;sx-=8)c.lineTo(sx,Y(d.x+(sx-fx0)/s)+1+1.4*s);c.closePath();c.fill();
   c.strokeStyle='rgba(30,16,14,.9)';c.lineWidth=PX;c.beginPath();for(let w=Math.floor(w0/45)*45;w<w1;w+=45){if(inS(w))continue;const x=X(w),y=Y(w)-.2*s,t=y-8.5*s;c.moveTo(x,y);c.lineTo(x,t);c.moveTo(x-.9*s,t+.5*s);c.lineTo(x+.9*s,t+.5*s);if(inS(w+45))continue;const x2=X(w+45),t2=Y(w+45)-8.7*s;c.moveTo(x,t+.5*s);c.quadraticCurveTo((x+x2)/2,(t+t2)/2+2*s,x2,t2+.5*s);}c.stroke();
   for(const q of SPN)spanDraw(q,X,Y,s,sk2,mid,w0,w1);}
+ if(Lg.tun)for(const q of Lg.tun)tunnelBack(q,X,Y,s,mid,w0,w1);
  c.fillStyle=C.slp;const sp=s<2.4?4.8:1.2;for(let w=Math.floor(w0/sp)*sp;w<w1;w+=sp)if(!inGap(w))c.fillRect(X(w),Y(w)-.1*s,Math.max(1,.32*s),.35*s+1);
  for(const [col,off,lw] of [[C.rail,.2,Math.max(1.5,.22*s)],['rgba(235,195,165,.35)',.3,PX/2]]){c.strokeStyle=col;c.lineWidth=lw;c.beginPath();let pen=0;for(let sx=-2;sx<=W+8;sx+=8){const w=d.x+(sx-fx0)/s;if(inGap(w)){pen=0;continue;}pen?c.lineTo(sx,Y(w)-off*s):c.moveTo(sx,Y(w)-off*s);pen=1;}c.stroke();}
  for(const q of Lg.cur){if(q.b<w0||q.a-30>w1||(q.hid&&q.a-d.x>220))continue;
@@ -1616,6 +1676,7 @@ function draw(){
  for(const p of V.spark){c.fillStyle=p.e?'#ffb347':C.amber;c.fillRect(X(p.x),Y(p.x)-p.h*s,2,2);}
  for(const p of V.gore){const x=X(p.x),y=Y(p.x)-p.h*s;if(p.k==='body'){c.save();c.translate(x,y);c.rotate(p.r);spr(SP.zw,0,0,0,uz*.9);c.restore();}else{c.fillStyle=p.k==='deb'?'#3a3f47':C.blood;const z=p.k==='deb'?3:2;c.fillRect(x,y,z,z);}}
  horde(X,Y,s,d);
+ if(Lg.tun)for(const q of Lg.tun)tunnelFront(q,X,Y,s,w0,w1);
  if(V.pops.length){tc.textAlign='center';tc.textBaseline='middle';tc.lineJoin='round';for(const p of V.pops){const x=X(p.x),y=Y(p.x)-p.h*s-(RM?0:p.t*34);tc.globalAlpha=clamp((1.3-p.t)*2.5,0,1);tc.font='700 '+Math.round(16*p.z)+'px '+FS;tc.lineWidth=4;tc.strokeStyle='rgba(8,10,14,.75)';tc.strokeText(p.txt,x,y);tc.fillStyle=p.col;tc.fillText(p.txt,x,y);}tc.globalAlpha=1;tc.lineJoin='miter';tc.textAlign='left';tc.textBaseline='alphabetic';}
  if(V.boom){const b=V.boom,x=X(b.x),y=Y(b.x),k=b.t/1.3;if(k<1){c.fillStyle='rgba(255,'+Math.round(200-120*k)+',80,'+(1-k)+')';c.beginPath();c.arc(x,y-2*s,(4+26*k)*s,0,7);c.fill();c.fillStyle='rgba(40,36,34,'+.6*(1-k)+')';c.beginPath();c.arc(x-3*s*k,y-8*s*k-2*s,(3+16*k)*s,0,7);c.fill();light(x,y-2*s,(20+40*k)*s,1-k,'o');}}
  if(drv&&Lg.L-d.x<600&&d.v>.4){const xs=d.x+d.sd,x=X(xs),y=Y(xs)-3.4*s;c.fillStyle=Math.abs(xs-Lg.L)<=8?'#63c184':xs>Lg.L+8?'#e2483a':'#ffffff';c.globalAlpha=.92;c.beginPath();c.moveTo(x-1.1*s,y-1.6*s);c.lineTo(x+1.1*s,y-1.6*s);c.lineTo(x,y);c.closePath();c.fill();c.fillRect(x-.08*s,y,.16*s,3.2*s);c.globalAlpha=1;}
@@ -1744,10 +1805,10 @@ const WD_B64='SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//towA
 function decB64(b64,cb){try{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const pr=AC.decodeAudioData(u.buffer,cb,()=>{});if(pr&&pr.catch)pr.catch(()=>{});}catch(e){}}
 function playBuf(b,g,rv){if(!AC||!b||!WB)return;const src=AC.createBufferSource(),gn=AC.createGain();src.buffer=b;gn.gain.value=g;src.connect(gn);gn.connect(WB);if(rv&&RV){const r=AC.createGain();r.gain.value=rv;gn.connect(r);r.connect(RV);}src.start();}
 const SFX={
- whistle:()=>playBuf(WDB,1,.3),
- far:()=>playBuf(WFB,.6,.45),
- clack:v=>{const a=Math.min(.3,2.4/Math.max(v,1)),b=Math.min(.6,9/Math.max(v,1));[0,a,b,a+b].forEach((w,i)=>{nz(.035,'bandpass',1800+(i%2)*500,2.5,i<2?.22:.15,w,0,0);nz(.05,'lowpass',280,1,i<2?.2:.12,w,0,0);});},
- chuff:(p,v,acc)=>{const k=clamp(1-v/30,.25,1),g=(.035+.17*p)*k*(acc?1.2:1)*(.85+Math.random()*.3);nz(.11+.08*k,'bandpass',420+Math.random()*180+v*8,.9,g,0,.15,0);if(v<6)nz(.09,'lowpass',160,1,g*.7,0,0,0);},
+ whistle:()=>playBuf(WDB,.3,.3),
+ far:()=>playBuf(WFB,.15,.45),
+ clack:(v,rv)=>{const a=Math.min(.3,2.4/Math.max(v,1)),b=Math.min(.6,9/Math.max(v,1));[0,a,b,a+b].forEach((w,i)=>{nz(.035,'bandpass',1800+(i%2)*500,2.5,i<2?.22:.15,w,rv||0,0);nz(.05,'lowpass',280,1,i<2?.2:.12,w,rv||0,0);});},
+ chuff:(p,v,acc,rv)=>{const k=clamp(1-v/30,.25,1),g=(.035+.17*p)*k*(acc?1.2:1)*(.85+Math.random()*.3);nz(.11+.08*k,'bandpass',420+Math.random()*180+v*8,.9,g,0,rv||.15,0);if(v<6)nz(.09,'lowpass',160,1,g*.7,0,0,0);},
  tick:n=>tone(n>0?1500:n<0?950:1200,.035,'square',.035,0,0,0,0),
  airIn:k=>nz(.4,'bandpass',1800,.7,.06*(k||1),0,.1),
  airOut:()=>nzA(.7,'bandpass',2000,.7,.05,.04,0,.1),
@@ -1770,7 +1831,7 @@ const SFX={
  groan:k=>{if(!AC||voices>30)return;const t=AC.currentTime,o=AC.createOscillator(),f1=AC.createBiquadFilter(),f2=AC.createBiquadFilter(),g=AC.createGain(),b=65+Math.random()*80,dur=.6+Math.random()*.9;
   o.type='sawtooth';o.frequency.setValueAtTime(b*(1.1+Math.random()*.3),t);o.frequency.exponentialRampToValueAtTime(b,t+dur);f1.type='bandpass';f1.frequency.value=420+Math.random()*300;f1.Q.value=4;f2.type='bandpass';f2.frequency.value=1000+Math.random()*600;f2.Q.value=6;
   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.1*k,t+.12);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(f1);o.connect(f2);f1.connect(g);f2.connect(g);out(g,.35);voices++;o.onended=()=>voices--;o.start(t);o.stop(t+dur+.05);},
- roar:()=>{for(let i=0;i<4;i++)setTimeout(()=>SFX.groan(1),i*120);tone(60,1.2,'sawtooth',.05,0,40);nz(1.1,'lowpass',260,.7,.3);},
+ roar:k=>{k=k==null?1:k;for(let i=0;i<4;i++)setTimeout(()=>SFX.groan(k),i*120);tone(60,1.2,'sawtooth',.05*k,0,40);nz(1.1,'lowpass',260,.7,.3*k);},
  radio:()=>{nz(.25,'bandpass',1800,3,.12);tone(1000,.08,'square',.03,.26);tone(1000,.08,'square',.03,.4);},
  boom:()=>{nz(2.3,'lowpass',200,.7,1,0,.8);tone(40,1.8,'sine',.85,0,22);nz(.5,'bandpass',1100,.8,.5,0,.5);},
  board:()=>{[0,.13,.26].forEach(w=>{tone(110,.07,'sine',.25,w);nz(.05,'lowpass',500,1,.15,w);});nz(.1,'lowpass',380,1,.4,.38);tone(210,.12,'square',.04,.38);bell(1318,.5,.05,.2);},
@@ -1785,13 +1846,15 @@ const SFX={
 const ASFX={coal:'coal',water:'water',food:'rustle',repair:'hammer',feast:'chime',car:'couple',up:'upgrade'};
 function sound(d,dt){
  if(!AC||!hG)return;const t=AC.currentTime;
- if(d.x-V.lc>=18){V.lc=d.x;if(d.v>1)SFX.clack(d.v);}
- if(d.wp-V.ch>=1.49){V.ch=d.wp;V.cn++;if((d.v>.3||d.sv>1)&&t-V.lch>.065){V.lch=t;SFX.chuff(d.thr*clamp(d.p/14,0,1),d.v,V.cn%4===0);}}
- const pr=d.gap<0?1:d.gap<320?1-d.gap/320:0;
+ // 터널 안: 소리가 굴 벽에 울리고(잔향↑) 바퀴 울림이 커지며 바람 소리는 끊긴다. 들어갈 때 바람이 훅 빨려 드는 소리
+ const tn=d.Lg.tun&&d.Lg.tun.some(q=>d.x>q.a&&d.x-trainLen()*.5<q.b)?1:0;if(tn&&!V.tn&&d.v>2)nzA(1.3,'lowpass',700,.7,.25*clamp(d.v/20,.3,1),.12,0,.5);V.tn=tn;
+ if(d.x-V.lc>=18){V.lc=d.x;if(d.v>1)SFX.clack(d.v,tn?.55:0);}
+ if(d.wp-V.ch>=1.49){V.ch=d.wp;V.cn++;if((d.v>.3||d.sv>1)&&t-V.lch>.065){V.lch=t;SFX.chuff(d.thr*clamp(d.p/14,0,1),d.v,V.cn%4===0,tn?.6:0);}}
+ const pr=d.gap<0?1:d.gap<320?1-d.gap/320:0;M.tt=Math.max(pr,d.surge>0?.6:0,d.cl>0?.8:0);
  hG.gain.setTargetAtTime(pr*.35,t,.3);gG.gain.setTargetAtTime(pr*.045,t,.3);
  V.gt-=dt;if(pr>.05&&V.gt<=0){V.gt=.35+Math.random()*(1.4-pr);SFX.groan(.3+.7*pr);}
  vG.gain.setTargetAtTime(d.vent?.035:0,t,.15);
- rG.gain.setTargetAtTime(clamp(d.v/25,0,1)*.2,t,.15);wG.gain.setTargetAtTime(clamp((d.v-6)/24,0,1)*.1+.015,t,.3);
+ rG.gain.setTargetAtTime(clamp(d.v/25,0,1)*(tn?.38:.2),t,.15);wG.gain.setTargetAtTime(tn?.004:clamp((d.v-6)/24,0,1)*.1+.015,t,.3);
  let sq=0,sf=2300;if(d.over>0)sq=Math.min(.03,d.over*.15);else if(d.slip){sq=.02;sf=1500;}else if(d.bp>.35&&d.v>.4&&d.v<8){sq=.015*d.bp;sf=2600;}
  sqG.gain.setTargetAtTime(sq*.6,t,.05);SQO.frequency.setTargetAtTime(sf,t,.05);
  const gr=d.over>0?Math.min(.5,.08+d.over*2):d.stun>0?.4:0;gnG.gain.setTargetAtTime(gr,t,.06);if(gr>.1&&Math.random()<dt*9)nz(.12,'bandpass',260+Math.random()*420,2,.25*gr,0,.2,0);
@@ -1801,6 +1864,55 @@ function ambient(dt){if(!AC||!hG)return;const t=AC.currentTime;[gG,vG,sqG,rG,gnG
  V.gt-=dt;if(V.gt<=0){V.gt=2+Math.random()*4;if(mode==='title'||mode==='station')SFX.groan(.18);}
  V.ft=(V.ft==null?5:V.ft)-dt;if(V.ft<=0){V.ft=22+Math.random()*18;if(mode==='title'||mode==='station')SFX.far();}}
 function soundIdle(){if(!AC||!hG)return;const t=AC.currentTime;[hG,gG,vG,sqG,rG,wG,gnG].forEach(n=>n.gain.setTargetAtTime(0,t,.2));}
+// ---------- 배경음악 ----------
+// 구간마다 다른 곡을 코드로 연주한다: 조성(r 으뜸음 MIDI, sc 음계)·빠르기·화음 진행(pr, 음계 도수)·멜로디 악기·베이스 박자·멜로디 밀도·북(dr)
+// 역 화면은 다음 구간 조성으로 잔잔하게, 타이틀은 따로. 좀비 떼가 가까울수록(M.ti) 북과 하이햇이 붙고 멜로디가 잦아진다
+const SCL={min:[0,2,3,5,7,8,10],dor:[0,2,3,5,7,9,10],phr:[0,1,3,5,7,8,10],maj:[0,2,4,5,7,9,11],lyd:[0,2,4,6,7,9,11],hmn:[0,2,3,5,7,8,11],pmn:[0,3,5,7,10]};
+const MUS={
+ T:{r:45,sc:'min',bpm:60,pr:[0,5,3,4],ld:'bell',pad:'triangle',bs:[0],dn:.12,dr:0},
+ L0:{r:50,sc:'min',bpm:96,pr:[0,5,6,4],ld:'reed',pad:'sawtooth',bs:[0,3,4,6],dn:.25,dr:1}, // 불타는 항구: 다급한 단조
+ L1:{r:52,sc:'phr',bpm:72,pr:[0,1,0,6],ld:'flute',pad:'triangle',bs:[0],dn:.18,dr:0}, // 갈대 습지: 으스스한 프리지안
+ L2:{r:57,sc:'pmn',bpm:84,pr:[0,3,1,0],ld:'pluck',pad:'triangle',bs:[0,4],dn:.35,dr:0}, // 인삼밭 산비탈: 뜯는 소리의 5음 음계
+ L3:{r:48,sc:'min',bpm:66,pr:[0,5,3,4],ld:'bell',pad:'triangle',bs:[0],dn:.15,dr:0}, // 붉은 X 마을: 느리고 슬프게
+ L4:{r:55,sc:'dor',bpm:104,pr:[0,3,0,6],ld:'reed',pad:'sawtooth',bs:[0,2,4,6],dn:.3,dr:1}, // 무전탑 언덕: 행진하듯
+ L5m:{r:54,sc:'min',bpm:92,pr:[0,6,5,6],ld:'flute',pad:'triangle',bs:[0,4],dn:.28,dr:1}, // 산길 소나무 숲
+ L5r:{r:50,sc:'lyd',bpm:70,pr:[0,1,0,4],ld:'bell',pad:'triangle',bs:[0],dn:.2,dr:0}, // 강변길: 넓고 잔잔하게
+ L6:{r:50,sc:'maj',bpm:80,pr:[0,5,3,4],ld:'pluck',pad:'triangle',bs:[0,4],dn:.3,dr:0}, // 논밭: 아련한 장조
+ L7:{r:47,sc:'hmn',bpm:112,pr:[0,5,4,4],ld:'reed',pad:'sawtooth',bs:[0,1,2,3,4,5,6,7],dn:.3,dr:2}, // 골짜기 상가: 쫓기는 화성단음계
+ L8:{r:53,sc:'maj',bpm:76,pr:[0,4,5,3],ld:'bell',pad:'triangle',bs:[0,4],dn:.25,dr:0}, // 바닷가: 섬이 보인다
+ L9:{r:48,sc:'maj',bpm:96,pr:[0,4,5,3],ld:'flute',pad:'sawtooth',bs:[0,2,4,6],dn:.35,dr:1} // 바다 위 철교: 해돋이
+};
+const M={key:'',p:null,step:0,next:0,sw:0,ti:0,t:0,deg:3};
+let MU=null;
+function mpiece(k){if(k[0]==='S'){const b=MUS['L'+k.slice(1)]||MUS.T;return Object.assign({},MUS.T,{r:b.r,sc:b.sc,ld:b.ld});}return MUS[k]||MUS.T;}
+function mkey(){if(mode==='end')return'';if(mode==='drive'&&D&&D.Lg){const i=D.Lg.i;return i<0?'T':'L'+i+(i===5?(G.route==='r'?'r':'m'):'');}
+ if((mode==='station'||mode==='dlg')&&G)return'S'+(G.route==='r'&&G.st===5?'5r':G.st===5?'5m':G.st);return'T';}
+function mn(p,d){const sc=SCL[p.sc],n=sc.length,o=Math.floor(d/n);return p.r+sc[((d%n)+n)%n]+12*o;}
+function mvoice(kind,midi,t,dur,g,wave){const f=440*Math.pow(2,(midi-69)/12),o=AC.createOscillator(),e=AC.createGain();let n=o;
+ if(kind==='pad'){const o2=AC.createOscillator(),lp=AC.createBiquadFilter();o.type=o2.type=wave;o2.frequency.value=f*1.005;lp.type='lowpass';lp.frequency.value=900;o.connect(lp);o2.connect(lp);n=lp;o2.start(t);o2.stop(t+dur+1);
+  e.gain.setValueAtTime(.0001,t);e.gain.exponentialRampToValueAtTime(g,t+.7);e.gain.setValueAtTime(g,t+dur);e.gain.exponentialRampToValueAtTime(.0001,t+dur+.9);}
+ else if(kind==='bass'){o.type='triangle';e.gain.setValueAtTime(.0001,t);e.gain.exponentialRampToValueAtTime(g,t+.015);e.gain.exponentialRampToValueAtTime(.0001,t+dur);}
+ else if(kind==='bell'){const o2=AC.createOscillator(),g2=AC.createGain();o2.frequency.value=f*2.76;g2.gain.value=.25;o2.connect(g2);g2.connect(e);o2.start(t);o2.stop(t+1.6);e.gain.setValueAtTime(.0001,t);e.gain.exponentialRampToValueAtTime(g,t+.01);e.gain.exponentialRampToValueAtTime(.0001,t+1.5);dur=1.5;}
+ else if(kind==='pluck'){o.type='triangle';e.gain.setValueAtTime(.0001,t);e.gain.exponentialRampToValueAtTime(g*1.3,t+.006);e.gain.exponentialRampToValueAtTime(.0001,t+.55);dur=.55;}
+ else if(kind==='flute'){const v=AC.createOscillator(),vg=AC.createGain();v.frequency.value=5;vg.gain.value=f*.007;v.connect(vg);vg.connect(o.frequency);v.start(t);v.stop(t+dur+.3);
+  e.gain.setValueAtTime(.0001,t);e.gain.exponentialRampToValueAtTime(g,t+.08);e.gain.setValueAtTime(g,t+Math.max(.09,dur-.05));e.gain.exponentialRampToValueAtTime(.0001,t+dur+.2);}
+ else{o.type='square';const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=Math.min(4000,f*3);o.connect(lp);n=lp;g*=.45;e.gain.setValueAtTime(.0001,t);e.gain.exponentialRampToValueAtTime(g,t+.03);e.gain.setValueAtTime(g,t+Math.max(.04,dur-.05));e.gain.exponentialRampToValueAtTime(.0001,t+dur+.12);}
+ o.frequency.value=f;n.connect(e);e.connect(MU);o.start(t);o.stop(t+dur+1);}
+function mdrum(k,t,g){if(k==='kick'){const o=AC.createOscillator(),e=AC.createGain();o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(42,t+.14);e.gain.setValueAtTime(g,t);e.gain.exponentialRampToValueAtTime(.0001,t+.22);o.connect(e);e.connect(MU);o.start(t);o.stop(t+.25);}
+ else{const b=AC.createBufferSource(),f=AC.createBiquadFilter(),e=AC.createGain();b.buffer=NB;f.type='highpass';f.frequency.value=7000;e.gain.setValueAtTime(g,t);e.gain.exponentialRampToValueAtTime(.0001,t+.05);b.connect(f);f.connect(e);e.connect(MU);b.start(t,Math.random()*2);b.stop(t+.06);}}
+function mstep(p,i,t,sd){const bar=Math.floor(i/8),q=i%8,ch=p.pr[Math.floor(bar/2)%p.pr.length],ti=M.ti;
+ if(i%16===0)for(const k of[0,2,4])mvoice('pad',mn(p,ch+k)+12,t,sd*16,.022,p.pad);
+ if(p.bs.includes(q))mvoice('bass',mn(p,ch)-12+(q===4&&p.bs.length===2?7:0),t,sd*1.6,.09);
+ if(Math.random()<(p.dn+ti*.25)*(q%2?.55:1)){M.deg=clamp(M.deg+[-2,-1,-1,0,1,1,2][Math.random()*7|0],0,9);if(Math.random()<.3)M.deg=ch+[0,2,4][Math.random()*3|0];mvoice(p.ld,mn(p,M.deg)+12,t,sd*(1+(Math.random()*3|0)),.05);}
+ const dr=p.dr+(ti>.35?1:0)+(ti>.7?1:0);
+ if(dr>=1&&(q===0||q===4))mdrum('kick',t,.16+.12*ti);if(dr>=2&&(q===2||q===6))mdrum('kick',t,.08);if(dr>=2&&q%2)mdrum('hat',t,.035+.03*ti);if(dr>=3)mdrum('hat',t+sd/2,.025);}
+function music(dt){if(!AC||!MG||!NB)return;if(!MU){MU=AC.createGain();MU.gain.value=0;MU.connect(MG);const r=AC.createGain();r.gain.value=.3;MU.connect(r);r.connect(RV);}
+ const t=AC.currentTime,k=mkey();M.ti+=((M.tt||0)-M.ti)*clamp(dt*.8,0,1);if(mode!=='drive')M.tt=0;
+ if(k!==M.key&&!M.sw){M.sw=t+.8;MU.gain.setTargetAtTime(0,t,.2);}
+ if(M.sw&&t>=M.sw){M.sw=0;M.key=k;M.p=k?mpiece(k):null;M.step=0;M.next=t+.05;M.deg=3;}
+ if(!M.sw)MU.gain.setTargetAtTime(M.p?(paused?.12:.35):0,t,.6); // 효과음 밑에 깔리게: 음악 최고 약 -26dBFS (주행음 -30~-20, 충돌음 -5~-8)
+ if(!M.p)return;const sd=30/M.p.bpm;if(M.next<t-.5)M.next=t+.05;
+ while(M.next<t+.18){mstep(M.p,M.step,M.next,sd);M.next+=sd;M.step++;}}
 function setMute(m){muted=m;try{localStorage.setItem(MKEY,m?'1':'0');}catch(e){}if(MG)MG.gain.value=m?0:.6;if(WB)WB.gain.value=m?0:1;$('bMute').textContent=m?'소리 켜기':'소리 끄기';}
 
 // ---------- input ----------
@@ -1947,6 +2059,7 @@ function trainRear(x,y,w,h,t){const c=MX,l=x-w/2;if(w<2){c.fillStyle='#1b1a1c';c
 let last=0,acc=0;
 function frame(dt){
  V.t+=dt;V.dt=dt;
+ music(dt);
  if(mode==='cine'&&CN){ambient(dt);cineFrame(dt);return;}
  if(mode==='drive'&&!paused&&D){
   const n=kd.brk?-5:inp.n;acc+=dt;let k=0;
